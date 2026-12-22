@@ -1,51 +1,50 @@
 name: Build IPA
+
 on:
   push:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - name: Build the app
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create unsigned IPA template
         run: |
-          APP=Payload/HTMLApp.app
-          mkdir -p $APP
-          cp index.html $APP/
+          mkdir -p dist/Payload/MyApp.app
 
-          cat > main.swift <<'EOF'
-          import SwiftUI
-          import WebKit
-
-          @main
-          struct HTMLApp: App {
-              var body: some Scene {
-                  WindowGroup { Web() }
-              }
-          }
-
-          struct Web: UIViewRepresentable {
-              func makeUIView(context: Context) -> WKWebView {
-                  let view = WKWebView()
-                  let page = Bundle.main.url(forResource: "index", withExtension: "html")!
-                  view.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
-                  return view
-              }
-              func updateUIView(_ view: WKWebView, context: Context) {}
-          }
+          cat <<'EOF' > dist/Payload/MyApp.app/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>My App</string>
+            <key>CFBundleDisplayName</key>
+            <string>My App</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.example.myapp</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>LSRequiresIPhoneOS</key>
+            <true/>
+          </dict>
+          </plist>
           EOF
 
-          cat > $APP/Info.plist <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict>
-            <key>CFBundleExecutable</key><string>HTMLApp</string>
-            <key>CFBundleIdentifier</key><string>com.example.htmlapp</string>
-            <key>CFBundleName</key><string>My App</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>1.0</string>
-            <key>CFBundleVersion</key><string>1</string>
-            <key>MinimumOSVersion</key><string>16.0</string>
-            <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
-            <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
-            <key>UILaunchScreen</key><dict/>
+          printf '<!doctype html><meta charset="utf-8"><title>Template</title><h1>Template</h1>\n' > dist/Payload/MyApp.app/index.html
+
+          (cd dist && zip -r ../MyApp.ipa Payload)
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipa-template
+          path: MyApp.ipa
